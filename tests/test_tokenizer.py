@@ -132,3 +132,12 @@ def test_self_attention_example_uses_real_ids():
     text = "The cat sat on the mat because it was tired."
     literal = "[" + ", ".join(f"[{i}, {ENC.decode([i])!r}]" for i in ENC.encode(text)) + "]"
     assert f"export const CAT_SENTENCE = {literal};" in source
+
+
+def test_rag_vocabulary_examples_use_real_ids():
+    """The vocabulary and embedding table example in RAG in depth uses real o200k_base IDs."""
+    from pathlib import Path
+    source = (Path(__file__).resolve().parents[1] / "frontend" / "src" / "RagLogic.tsx").read_text(encoding="utf-8")
+    for name, text in [("DOG_BARKING", "The dog is barking."), ("DOG_SLEEPING", "The dog is sleeping."), ("RESET_PASSWORD", "Reset my password.")]:
+        literal = "[" + ", ".join(f"[{i}, {ENC.decode([i])!r}]" for i in ENC.encode(text)) + "]"
+        assert f"export const {name} = {literal};" in source, name
