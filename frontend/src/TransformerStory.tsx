@@ -4,10 +4,11 @@
  *  1. Token cards: every token gets a Query, a Key and a Value from its current vector. Pick the token that
  *     is asking; its Query is compared with every Key (dot product ÷ √3, then softmax) and the Values are mixed in.
  *  2. Self-attention step by step (SelfAttention.tsx): GPT-style attention, how "it" finds "cat", and heads.
- *  3. Does position matter? The same words in a different order ask for different things.
- *  4. How a Transformer answers "What is the capital of Oman?": five steps, the answer built one token at a time.
- *  5. The weight workbook: the five kinds of learned numbers and where the model uses them.
- *  6. How layers work together: each layer has attention + feed-forward and its own weights.
+ *  3. Inside attention (InsideAttention.tsx): Wq/Wk/Wv, Query · Key scores, every word's score table, the weighted sum.
+ *  4. Does position matter? The same words in a different order ask for different things.
+ *  5. How a Transformer answers "What is the capital of Oman?": five steps, the answer built one token at a time.
+ *  6. The weight workbook: the five kinds of learned numbers and where the model uses them.
+ *  7. How layers work together: each layer has attention + feed-forward and its own weights.
  *
  * Token IDs are real o200k_base IDs (checked by tests/test_tokenizer.py). Query, Key and Value numbers are
  * small, hand-made illustrations: real models learn them and use hundreds of numbers each.
@@ -20,6 +21,7 @@ import { t, useTx } from './FineTuneScenes';
 import type { Text } from './FineTuneScenes';
 import { visiblePiece } from './tokenizer';
 import { SelfAttention } from './SelfAttention';
+import { InsideAttention } from './InsideAttention';
 
 type Card = { id: number; piece: string; q: number[]; k: number[]; v: number[] };
 
@@ -108,10 +110,10 @@ function TokenCards() {
   const a = CARDS[asker], s = CARDS[source];
 
   return <div className="trf-panel" data-testid="trf-cards">
-    <b className="trf-panel-title"><span className="trf-n">1</span>{say(t('Each token gets a Query, a Key and a Value', 'كل رمز يأخذ استعلامًا ومفتاحًا وقيمة'))}</b>
+    <h4 className="trf-panel-title"><span className="trf-n">1</span>{say(t('Each token gets a Query, a Key and a Value', 'كل رمز يأخذ استعلامًا ومفتاحًا وقيمة'))}</h4>
     <p className="trf-text">{say(t('Think of every token as a card. Each card holds its text, its position and its current vector. From that vector the model calculates three smaller vectors: the Query looks for clues, the Key helps match, and the Value carries a clue that can be shared.',
       'تخيّل كل رمز بطاقة. تحمل كل بطاقة نصّه وموضعه ومتجهه الحالي. ومن ذلك المتجه يحسب النموذج ثلاثة متجهات أصغر: الاستعلام يبحث عن دلائل، والمفتاح يساعد على المطابقة، والقيمة تحمل دليلًا يمكن مشاركته.'))}</p>
-    <div className="trf-legend"><span className="trf-cq">{say(t('Query looks for clues', 'الاستعلام يبحث عن دلائل'))}</span><span className="trf-ck">{say(t('Key helps match', 'المفتاح يساعد على المطابقة'))}</span><span className="trf-cv">{say(t('Value carries a clue', 'القيمة تحمل دليلًا'))}</span></div>
+    <div className="trf-legend"><span className="trf-cq">{say(t('Query: “What am I looking for?”', 'الاستعلام: «عمّ أبحث؟»'))}</span><span className="trf-ck">{say(t('Key: “What do I contain?”', 'المفتاح: «ماذا أحتوي؟»'))}</span><span className="trf-cv">{say(t('Value: “What information can I give?”', 'القيمة: «ما المعلومات التي أستطيع تقديمها؟»'))}</span></div>
 
     <div className="trf-tickets" dir="ltr" role="group" aria-label={say(t('Pick the token that is asking', 'اختر الرمز الذي يسأل'))}>
       {CARDS.map((card, i) => <button key={i} type="button" className={`trf-ticket${i === asker ? ' asker' : ''}${i === source && i !== asker ? ' source' : ''}`}
@@ -155,7 +157,7 @@ function TokenCards() {
 function PositionMatters() {
   const say = useTx();
   return <div className="trf-panel" data-testid="trf-position">
-    <b className="trf-panel-title"><span className="trf-n">3</span>{say(t('Does position matter? Yes', 'هل الموضع مهم؟ نعم'))}</b>
+    <h4 className="trf-panel-title"><span className="trf-n">4</span>{say(t('Does position matter? Yes', 'هل الموضع مهم؟ نعم'))}</h4>
     <div className="trf-compare">
       <div><code data-keep dir="ltr">What is the capital of Oman?</code><span>{say(t('asks for a city', 'تسأل عن مدينة'))}</span></div>
       <div><code data-keep dir="ltr">Oman is the capital of what?</code><span>{say(t('asks for whatever Oman is the capital of', 'تسأل عمّا تكون عُمان عاصمته'))}</span></div>
@@ -186,7 +188,7 @@ function AnswerQuestion() {
     [t('Predict the next token', 'تنبّأ بالرمز التالي'), t('The output weights score every token in the vocabulary. The model picks one, adds it to the text, and repeats.', 'أوزان الإخراج تعطي درجة لكل رمز في المفردات. يختار النموذج واحدًا، ويضيفه إلى النص، ويكرّر.')],
   ];
   return <div className="trf-panel" data-testid="trf-answer">
-    <b className="trf-panel-title"><span className="trf-n">4</span>{say(t('How a Transformer answers a question', 'كيف يجيب المحوّل عن سؤال'))}</b>
+    <h4 className="trf-panel-title"><span className="trf-n">5</span>{say(t('How a Transformer answers a question', 'كيف يجيب المحوّل عن سؤال'))}</h4>
     <p className="trf-question" dir="ltr">{question.map((item, i) => <span key={i} className={item.id === 9029 || item.id === 126197 ? 'hit' : ''}>
       <code data-keep>{show(item.piece)}</code><small>{item.id}</small></span>)}</p>
     <ol className="trf-steps">
@@ -241,7 +243,7 @@ function Workbook() {
   const say = useTx();
   const [sheet, setSheet] = useState(1);
   return <div className="trf-panel" data-testid="trf-workbook">
-    <b className="trf-panel-title"><span className="trf-n">5</span>{say(t('The Transformer’s weight workbook', 'دفتر أوزان المحوّل'))}</b>
+    <h4 className="trf-panel-title"><span className="trf-n">6</span>{say(t('The Transformer’s weight workbook', 'دفتر أوزان المحوّل'))}</h4>
     <p className="trf-text">{say(t('The model’s weight files are like a workbook (think of a spreadsheet file) full of learned numbers, with different sheets for different jobs. Click a sheet to see where the model uses it.',
       'ملفات أوزان النموذج تشبه دفتر عمل (تخيّل ملف جدول بيانات) مليئًا بالأرقام المتعلَّمة، فيه أوراق مختلفة لمهام مختلفة. انقر ورقة لترى أين يستخدمها النموذج.'))}</p>
     <div className="trf-book">
@@ -288,7 +290,7 @@ function Layers() {
   }, [playing, layer]);
   const colours = ['teal', 'gold', 'violet'];
   return <div className="trf-panel" data-testid="trf-layers">
-    <b className="trf-panel-title"><span className="trf-n">6</span>{say(t('How Transformer layers work together', 'كيف تعمل طبقات المحوّل معًا'))}</b>
+    <h4 className="trf-panel-title"><span className="trf-n">7</span>{say(t('How Transformer layers work together', 'كيف تعمل طبقات المحوّل معًا'))}</h4>
     <p className="trf-text">{say(t('Each layer is like a workshop station with the same two tools: attention, which lets each token pick up clues from other tokens, and a feed-forward network (MLP), which then processes each token’s vector on its own. Every station has its own learned weights and receives the vectors the station before it updated.',
       'كل طبقة تشبه محطة ورشة فيها الأداتان نفسهما: الانتباه، الذي يتيح لكل رمز التقاط دلائل من الرموز الأخرى، وشبكة التغذية الأمامية (MLP)، التي تعالج متجه كل رمز وحده بعد ذلك. لكل محطة أوزانها المتعلَّمة، وتستقبل المتجهات التي حدّثتها المحطة التي قبلها.'))}</p>
     <div className="trf-gen-head">
@@ -328,6 +330,7 @@ export function TransformerStory() {
     </header>
     <TokenCards/>
     <SelfAttention/>
+    <InsideAttention/>
     <PositionMatters/>
     <AnswerQuestion/>
     <Workbook/>

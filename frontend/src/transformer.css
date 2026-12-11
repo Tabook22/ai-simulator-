@@ -7,7 +7,7 @@
 .trf-story > header h3 svg { color: #a78bfa; }
 .trf-story > header p { margin: 0; color: #c3cbe8; line-height: 1.7; font-size: .95em; }
 .trf-panel { display: grid; gap: 10px; min-width: 0; padding: 14px; border-radius: 16px; border: 1px solid #ffffff14; background: #ffffff05; }
-.trf-panel-title { display: flex; align-items: center; gap: 9px; color: #f2f5ff; font-size: 1.03em; }
+.trf-panel-title { display: flex; align-items: center; gap: 9px; margin: 0; color: #f2f5ff; font-size: 1.03em; font-weight: 700; }
 .trf-n { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #a78bfa; color: #120a2a; font-weight: 800; font-size: .85em; }
 .trf-text { margin: 0; color: #b9c4e4; line-height: 1.65; font-size: .93em; }
 .trf-note { color: var(--muted); font-size: .84em; line-height: 1.55; }
