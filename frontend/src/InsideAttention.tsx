@@ -6,6 +6,7 @@
  *  C. A Query is compared with every Key (dot product), and softmax turns the scores into percentages.
  *  D. Every word builds its own score table, and all the tables are computed at the same time.
  *  E. Each word mixes the Values by its scores (a weighted sum) and gets its own new, richer meaning.
+ *  G. The whole corrected flow with real numbers for one word, and a gallery of more diagrams.
  *
  * All vectors, matrices and scores are small, hand-made illustrations: real models learn them and use
  * hundreds of numbers. Here every word may look at every other word (encoder style, as in panel 1).
@@ -302,6 +303,73 @@ function ScoreTables() {
   </>;
 }
 
+// ================================================================ G · the whole flow
+
+const FLOW_WORDS = ['going', 'mountain', 'today'];
+const FLOW_STAGES: { icon: IconName; name: Text; text: Text; color: string }[] = [
+  { icon: 'grid', name: t('Start with the input', 'ابدأ بالمدخل'), text: t('The word’s original vector x (here 4 numbers; in real models hundreds, for example 512).', 'المتجه الأصلي للكلمة x (هنا 4 أرقام، وفي النماذج الحقيقية مئات، مثل 512).'), color: '#8b5cf6' },
+  { icon: 'layers', name: t('Create Query, Key, Value', 'اصنع الاستعلام والمفتاح والقيمة'), text: t('Q = x·Wq, K = x·Wk, V = x·Wv, with learned weight matrices.', 'Q = x·Wq و K = x·Wk و V = x·Wv، بمصفوفات أوزان متعلَّمة.'), color: '#3b82f6' },
+  { icon: 'target', name: t('Compute the attention scores', 'احسب درجات الانتباه'), text: t('The Query is compared with all Keys (dot product, ÷ √d), then softmax: the scores add up to 1.', 'يُقارَن الاستعلام بكل المفاتيح (ضرب نقطي ÷ √d)، ثم softmax: مجموع الدرجات 1.'), color: '#22c55e' },
+  { icon: 'chart', name: t('Weight the Values by the scores', 'رجّح القيم بالدرجات'), text: t('Each Value is multiplied by its score, so it counts as much as it is relevant.', 'تُضرب كل قيمة في درجتها، فتُحسب بقدر صلتها.'), color: '#f59e0b' },
+  { icon: 'sparkle', name: t('Sum to get the output', 'اجمع لتحصل على الناتج'), text: t('All the weighted Values are added: a new, richer, context-aware vector for the word.', 'تُجمع كل القيم الموزونة: متجه جديد أغنى يراعي السياق للكلمة.'), color: '#ec4899' },
+];
+const GALLERY: { name: string; width: number; height: number; caption: Text }[] = [
+  { name: 'simple-steps', width: 818, height: 480, caption: t('How attention works: simple steps', 'كيف يعمل الانتباه: خطوات بسيطة') },
+  { name: 'mountain-steps', width: 838, height: 468, caption: t('“We are going to the mountain today”, in five steps', '«We are going to the mountain today» في خمس خطوات') },
+  { name: 'multiplying', width: 860, height: 460, caption: t('Multiplying an embedding by three matrices', 'ضرب التضمين في ثلاث مصفوفات') },
+  { name: 'self-attention-cat', width: 829, height: 492, caption: t('How self-attention uses Queries, Keys and Values: “The cat sat on the mat”', 'كيف يستخدم الانتباه الذاتي الاستعلامات والمفاتيح والقيم: «The cat sat on the mat»') },
+  { name: 'step-by-step', width: 869, height: 499, caption: t('Attention step by step: Queries compared with Keys → scores → mix the Values', 'الانتباه خطوة بخطوة: الاستعلامات مقارنةً بالمفاتيح ← الدرجات ← مزج القيم') },
+  { name: 'weighted-weather-2', width: 978, height: 538, caption: t('The weighted sum for “weather”, with every word of the sentence', 'المجموع الموزون لـ «weather» مع كل كلمات الجملة') },
+];
+
+function WholeFlow() {
+  const say = useTx();
+  const x = EMBED.mountain;
+  const q = times(x, MATS[0].m);
+  const keys = FLOW_WORDS.map(word => times(EMBED[word], MATS[1].m));
+  const values = FLOW_WORDS.map(word => times(EMBED[word], MATS[2].m));
+  const raw = keys.map(k => dot(q, k) / Math.sqrt(x.length));
+  const alpha = softmax(raw);
+  const out = [0, 1, 2, 3].map(d => values.reduce((sum, v, i) => sum + alpha[i] * v[d], 0));
+  const vec = (v: number[]) => `[${v.map(value => fmt(value)).join(', ')}]`;
+  return <Step n="G" title={say(t('The whole flow: from one input vector to a richer one', 'المسار كاملًا: من متجه مدخل واحد إلى متجه أغنى'))} testId="ia-flow">
+    <p className="trf-text">{say(t('Here is the complete, corrected flow in five stages. The step people often miss is the middle one: the Query is compared with the Keys of the other words, and that comparison creates the score table. Only then are the scores used to multiply the Values, which are added together to produce the new, richer vector.',
+      'هذا هو المسار الكامل المصحَّح في خمس مراحل. والخطوة التي تُغفَل غالبًا هي الوسطى: يُقارَن الاستعلام بمفاتيح الكلمات الأخرى، وهذه المقارنة تنشئ جدول الدرجات. وبعدها فقط تُستخدم الدرجات لضرب القيم، التي تُجمع لتنتج المتجه الجديد الأغنى.'))}</p>
+    <ol className="ia-stages" data-testid="ia-stages">
+      {FLOW_STAGES.map((stage, i) => <li key={i} style={tone(stage.color)}><span className="ia-pn">{i + 1}</span><Icon name={stage.icon} size={16}/><b>{say(stage.name)}</b><small>{say(stage.text)}</small></li>)}
+    </ol>
+    <p className="ia-formula ia-math" dir="ltr" data-testid="ia-math">Q = x·W<sub>q</sub>, K = x·W<sub>k</sub>, V = x·W<sub>v</sub> &nbsp;→&nbsp; α = softmax(Q·K / √d) &nbsp;→&nbsp; output = Σ α<sub>i</sub>·V<sub>i</sub></p>
+
+    <div className="ia-lab" data-testid="ia-flowlab">
+      <small className="ia-caption">{say(t('Follow “mountain” through every stage, in “going · mountain · today”, with the same embeddings and matrices as step B', 'تتبّع «mountain» في كل المراحل، في «going · mountain · today»، بالتضمينات والمصفوفات نفسها التي في الخطوة B'))}</small>
+      <div className="ia-flowgrid" dir="ltr">
+        <div className="ia-fbox" style={tone('#8b5cf6')}><b>1 · x</b><code>{vec(x)}</code><small>mountain</small></div>
+        <div className="ia-fbox" style={tone('#3b82f6')}><b>2 · Q = x·Wq</b><code>{vec(q)}</code>
+          {FLOW_WORDS.map((word, i) => <small key={word}>K<sub>{word}</sub> = {vec(keys[i])}</small>)}</div>
+        <div className="ia-fbox" style={tone('#22c55e')}><b>3 · softmax(Q·K / √4)</b>
+          {FLOW_WORDS.map((word, i) => <small key={word}>{word}: {fmt(raw[i])} → <strong>{pct(alpha[i])}</strong></small>)}
+          <small className="sum">Σ = {pct(alpha.reduce((a, b) => a + b, 0))}</small></div>
+        <div className="ia-fbox" style={tone('#f59e0b')}><b>4 · α × V</b>
+          {FLOW_WORDS.map((word, i) => <small key={word}>{fmt(alpha[i])} × V<sub>{word}</sub> = {vec(values[i].map(v => v * alpha[i]))}</small>)}</div>
+        <div className="ia-fbox out" style={tone('#ec4899')} data-testid="ia-flow-out"><b>5 · Σ = output</b><code>{vec(out)}</code><small dir="auto">{say(t('the new vector for “mountain”', 'المتجه الجديد لـ «mountain»'))}</small></div>
+      </div>
+      <p className="ia-result" data-testid="ia-flow-result"><Icon name="sparkle" size={14}/>{say(t(`“mountain” gives ${pct(alpha[2])} of its attention to “today”, ${pct(alpha[1])} to itself and ${pct(alpha[0])} to “going”, so its new vector [${out.map(v => fmt(v)).join(', ')}] blends their Values in those proportions.`,
+        `تعطي «mountain» ${pct(alpha[2])} من انتباهها لـ «today»، و${pct(alpha[1])} لنفسها، و${pct(alpha[0])} لـ «going»، فيمزج متجهها الجديد [${out.map(v => fmt(v)).join(', ')}] قيمها بهذه النسب.`))}</p>
+      <small className="trf-note">{say(t('Some diagrams write Q = Wq·x, treating x as a column; here x is a row, so the matrix comes second. It is the same calculation. In this example Wq, Wk and Wv are 4 × 4; in real models they are learned during training and often map to a smaller size for each head.', 'بعض الرسوم تكتب Q = Wq·x باعتبار x عمودًا، وهنا x صف فتأتي المصفوفة ثانيًا، والحساب واحد. وفي هذا المثال Wq و Wk و Wv بحجم 4 × 4، وفي النماذج الحقيقية تُتعلَّم أثناء التدريب، وكثيرًا ما تنقل إلى حجم أصغر لكل رأس.'))}</small>
+    </div>
+    <div className="ia-figs">
+      <Figure name="corrected-flow" width={928} height={518} alt={t('How attention works, the corrected flow: start with the input vector, create Query, Key and Value, compute the attention scores with a dot product and softmax, weight the Values by the scores, and sum to get the new richer vector.', 'كيف يعمل الانتباه، المسار المصحَّح: ابدأ بمتجه المدخل، واصنع الاستعلام والمفتاح والقيمة، واحسب درجات الانتباه بالضرب النقطي و softmax، ورجّح القيم بالدرجات، واجمع لتحصل على المتجه الجديد الأغنى.')}
+        caption={t('How attention works: the corrected flow', 'كيف يعمل الانتباه: المسار المصحَّح')} size={0.8}/>
+    </div>
+    <p className="ia-final-short"><Icon name="bulb" size={15}/><span><b>{say(t('In short: ', 'باختصار: '))}</b>{say(t('the attention mechanism compares a Query with Keys to get relevance scores, then uses those scores to weigh and blend Values into a richer, context-aware output.', 'تقارن آلية الانتباه الاستعلام بالمفاتيح لتحصل على درجات الصلة، ثم تستخدم تلك الدرجات لترجيح القيم ومزجها في ناتج أغنى يراعي السياق.'))}</span></p>
+
+    <h6 className="ia-gallery-title"><Icon name="grid" size={14}/>{say(t('More diagrams to study', 'رسوم أخرى للدراسة'))}</h6>
+    <div className="ia-gallery" data-testid="ia-gallery">
+      {GALLERY.map(item => <Figure key={item.name} name={item.name} width={item.width} height={item.height} alt={item.caption} caption={item.caption} size={0.5}/>)}
+    </div>
+  </Step>;
+}
+
 // ================================================================ the panel
 
 export function InsideAttention() {
@@ -329,5 +397,6 @@ export function InsideAttention() {
       <small className="trf-note">{say(t('In this panel every word may look at every other word, including later ones (encoder style, as in panel 1). In a GPT-style model, which writes text, each word looks only at itself and the words before it (panel 2). The mechanism, Query · Key → softmax → weighted sum of Values, is the same.',
         'في هذه اللوحة تستطيع كل كلمة أن تنظر إلى كل كلمة أخرى، ومنها اللاحقة (أسلوب المُشفِّر، كما في اللوحة 1). أما في نموذج بأسلوب GPT، الذي يكتب النص، فلا تنظر الكلمة إلا إلى نفسها والكلمات التي قبلها (اللوحة 2). والآلية واحدة: استعلام · مفتاح ← softmax ← مجموع موزون للقيم.'))}</small>
     </Step>
+    <WholeFlow/>
   </div>;
 }

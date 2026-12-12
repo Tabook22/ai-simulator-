@@ -38,9 +38,16 @@ test('inside attention: Q/K/V from three matrices, scores, a score table per wor
   await expect(page.getByTestId('ia-mix-result')).toContainText('“mountain” (40%) and “today” (30%), a little “trip” (15%)');
   await expect(page.getByTestId('ia-final')).toContainText('the tables are not combined into one big table');
 
+  // G: the whole flow for "mountain", computed end to end with the step B matrices.
+  await expect(page.getByTestId('ia-stages').locator('li')).toHaveCount(5);
+  await expect(page.getByTestId('ia-flowlab')).toContainText('Σ = 100%');
+  await expect(page.getByTestId('ia-flow-out')).toContainText('[0.16, 0.34, 0.29, 0.28]');
+  await expect(page.getByTestId('ia-flow-result')).toContainText('“mountain” gives 39% of its attention to “today”');
+  await expect(page.getByTestId('ia-gallery').locator('img')).toHaveCount(6);
+
   // Every illustration loads.
   const figures = panel.locator('.ia-fig img');
-  await expect(figures).toHaveCount(10);
+  await expect(figures).toHaveCount(17);
   for (const img of await figures.all()) {
     await img.scrollIntoViewIfNeeded();
     await expect.poll(() => img.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(700);
